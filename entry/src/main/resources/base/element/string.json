@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "app_name", "value": "HarmonyPhoneBridge" },
+    { "name": "module_desc", "value": "User-authorized file reader" },
+    { "name": "EntryAbility_desc", "value": "HarmonyPhoneBridge main ability" }
+  ]
+}
