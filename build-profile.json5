@@ -7,9 +7,6 @@
       "runtimeOS": "HarmonyOS"
     }]
   },
-  "buildOption": {
-    "strictMode": { "caseSensitiveCheck": true }
-  },
   "modules": [{
     "name": "entry",
     "srcPath": "./entry",
