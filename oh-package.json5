@@ -1,0 +1,7 @@
+{
+  "name": "harmony-phone-bridge",
+  "version": "1.0.0",
+  "description": "HarmonyOS 7 user-authorized local file reader",
+  "dependencies": {},
+  "devDependencies": {}
+}
