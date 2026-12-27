@@ -67,7 +67,6 @@ jobs:
           fi
           for hap in "${haps[@]}"; do
             test -s "$hap"
-            file "$hap"
             unzip -t "$hap" >/dev/null
             sha256sum "$hap"
           done
