@@ -6,6 +6,7 @@ on:
     paths:
       - "AppScope/**"
       - "entry/**"
+      - "hvigor/**"
       - ".github/workflows/harmonyos-build.yml"
       - "*.json5"
       - "*.ts"
