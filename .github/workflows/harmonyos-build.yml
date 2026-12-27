@@ -1,0 +1,103 @@
+name: HarmonyOS Linux Build Probe
+
+on:
+  push:
+    paths:
+      - ".github/workflows/harmonyos-build.yml"
+      - "AppScope/**"
+      - "entry/**"
+      - "*.json5"
+      - "*.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Probe runner resources
+        shell: bash
+        run: |
+          set -euxo pipefail
+          echo "=== Architecture ==="
+          uname -a
+          uname -m
+          echo "=== glibc ==="
+          ldd --version | head -n 1
+          echo "=== Memory ==="
+          free -h
+          echo "=== Disk ==="
+          df -h /
+          echo "=== Available bytes ==="
+          df -B1 --output=avail / | tail -n 1
+          echo "=== Toolchain baseline ==="
+          java -version 2>&1 || true
+          node --version || true
+          npm --version || true
+
+      - name: Check CLI download configuration
+        id: config
+        shell: bash
+        env:
+          HARMONY_CLI_URL: ${{ secrets.HARMONY_COMMANDLINE_TOOLS_URL }}
+        run: |
+          if [ -n "$HARMONY_CLI_URL" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "HARMONY_COMMANDLINE_TOOLS_URL is not configured; resource probe completed without downloading the 2.7GB package."
+          fi
+
+      - name: Install JDK 21
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download and unpack HarmonyOS Command Line Tools
+        if: steps.config.outputs.configured == 'true'
+        shell: bash
+        env:
+          HARMONY_CLI_URL: ${{ secrets.HARMONY_COMMANDLINE_TOOLS_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/harmony-cli"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/commandline-tools.zip" "$HARMONY_CLI_URL"
+          unzip -q "$RUNNER_TEMP/commandline-tools.zip" -d "$RUNNER_TEMP/harmony-cli"
+          find "$RUNNER_TEMP/harmony-cli" -maxdepth 5 -type f \( -name hvigorw -o -name ohpm \) -print
+
+      - name: Configure HarmonyOS CLI and build HAP
+        if: steps.config.outputs.configured == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          CLI_ROOT="$(find "$RUNNER_TEMP/harmony-cli" -type f -name hvigorw -printf '%h\n' | head -n 1)"
+          if [ -z "$CLI_ROOT" ]; then
+            echo "Could not locate hvigorw in the extracted Command Line Tools package."
+            exit 1
+          fi
+          export PATH="$CLI_ROOT:$PATH"
+          export JAVA_HOME="$JAVA_HOME"
+          hvigorw -v
+          ohpm -v
+          hvigorw clean
+          hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+          find . -type f -name '*.hap' -print
+          mkdir -p "$RUNNER_TEMP/hap-output"
+          find . -type f -name '*.hap' -exec cp {} "$RUNNER_TEMP/hap-output/" \;
+
+      - name: Upload HAP artifact
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: harmony-phone-bridge-debug-hap
+          path: ${{ runner.temp }}/hap-output/*.hap
+          if-no-files-found: error
+          retention-days: 14
